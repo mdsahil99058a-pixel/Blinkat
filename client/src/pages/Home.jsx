@@ -1,240 +1,373 @@
 import React, { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { FaRegCircleUser } from 'react-icons/fa6';
-import { BsCart4 } from 'react-icons/bs';
 import { useSelector } from 'react-redux';
-import { useGlobalContext } from '../provider/GlobalProvider';
-import { DisplayPriceInRupees } from '../utils/DisplayPriceInRupees';
-import UserMenu from './UserMenu';
-import DisplayCartItem from './DisplayCartItem';
+import { useNavigate } from 'react-router-dom';
+import { valideURLConvert } from '../utils/valideURLConvert';
+import CategoryWiseProductDisplay from '../components/CategoryWiseProductDisplay';
 
-const Header = () => {
-  const location = useLocation();
+const topCategories = [
+  { id: 'All', name: 'All', icon: '🛒' },
+  { id: 'Aata, Rice & Dal', name: 'Aata, Rice & Dal', icon: '🌾' },
+  { id: 'Beauty & Hygiene', name: 'Beauty & Hygiene', icon: '🧴' },
+  { id: 'Masala', name: 'Masala', icon: '🌶️' },
+  { id: 'Baby Care', name: 'Baby Care', icon: '🍼' },
+  { id: 'Vegetables', name: 'Vegetables', icon: '🥦' },
+  { id: 'Dry Fruit & Seeds', name: 'Dry Fruit & Seeds', icon: '🥜' },
+  { id: 'Oil & Ghee', name: 'Oil & Ghee', icon: '🫗' },
+];
+
+const specialOffers = [
+  { name: 'Aashirvaad Atta 5kg', off: '₹125 OFF', icon: '🌾' },
+  { name: 'Fortune Oil 5L', off: '₹125 OFF', icon: '🫗' },
+  { name: 'Surf Excel 2kg', off: '₹125 OFF', icon: '🧼' },
+  { name: 'Basmati Rice 5kg', off: '₹125 OFF', icon: '🍚' },
+];
+
+const aataSubCategories = [
+  { name: 'Aata', icon: '🌾' },
+  { name: 'Rice', icon: '🍚' },
+  { name: 'Dal', icon: '🥣' },
+  { name: 'Salt & Sugar', icon: '🧂' },
+  { name: 'Besan & Sooji', icon: '🌽' },
+  { name: 'Achar & Papad', icon: '🫙' },
+];
+
+const beautySubCategories = [
+  { name: 'Hair Oil', icon: '💧' },
+  { name: 'Shampoo', icon: '🧴' },
+  { name: 'Bathing Soap', icon: '🧼' },
+  { name: 'Oral Care', icon: '🪥' },
+  { name: 'Talcum Powder', icon: '✨' },
+  { name: 'Face & Skin', icon: '🧖' },
+  { name: 'Perfumes', icon: '🌸' },
+];
+
+// Demo Products (jab tak Admin Panel se asli products upload na hon)
+const demoProducts = [
+  { id: 1, title: 'Aashirvaad Shudh Chakki Atta', unit: '5 kg', price: 215, mrp: 260, category: 'Aata, Rice & Dal', img: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=300&h=300&fit=crop' },
+  { id: 2, title: 'India Gate Basmati Rice', unit: '1 kg', price: 118, mrp: 150, category: 'Aata, Rice & Dal', img: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=300&h=300&fit=crop' },
+  { id: 3, title: 'Fortune Mustard Oil Pouch', unit: '1 L', price: 155, mrp: 185, category: 'Oil & Ghee', img: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?w=300&h=300&fit=crop' },
+  { id: 4, title: 'Tata Sampann Toor Dal', unit: '1 kg', price: 158, mrp: 190, category: 'Aata, Rice & Dal', img: 'https://images.unsplash.com/photo-1585996746349-90729093593d?w=300&h=300&fit=crop' },
+  { id: 5, title: 'Fresh Potato / Aloo', unit: '1 kg', price: 24, mrp: 32, category: 'Vegetables', img: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=300&h=300&fit=crop' },
+  { id: 6, title: 'Fresh Tomato / Tamatar', unit: '500 g', price: 22, mrp: 30, category: 'Vegetables', img: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=300&h=300&fit=crop' },
+];
+
+const Home = () => {
+  const [activeCat, setActiveCat] = useState('All');
+  const [activeTab, setActiveTab] = useState('home');
+  const [demoCartCount, setDemoCartCount] = useState(0);
+  const loadingCategory = useSelector((state) => state.product.loadingCategory);
+  const categoryData = useSelector((state) => state.product.allCategory);
+  const subCategoryData = useSelector((state) => state.product.allSubCategory);
   const navigate = useNavigate();
-  const user = useSelector((state) => state?.user);
-  const cartItem = useSelector((state) => state.cartItem.cart);
-  const { totalPrice, totalQty } = useGlobalContext();
 
-  const [openUserMenu, setOpenUserMenu] = useState(false);
-  const [openCartSection, setOpenCartSection] = useState(false);
-  const [deliveryAddress, setDeliveryAddress] = useState('Bidupur, 844503');
-  const [searchText, setSearchText] = useState('');
-
-  const isSearchPage = location.pathname === '/search';
-
-  const handleCloseUserMenu = () => setOpenUserMenu(false);
-
-  const redirectToLoginPage = () => {
-    navigate('/login');
-  };
-
-  const handleMobileUser = () => {
-    if (!user?._id) {
-      navigate('/login');
-      return;
-    }
-    navigate('/user');
-  };
-
-  const handleLocationChange = () => {
-    const newAddr = window.prompt(
-      'Enter your delivery address & PIN code:',
-      deliveryAddress
+  const handleRedirectProductListpage = (id, cat) => {
+    const subcategory = subCategoryData.find((sub) =>
+      sub.category.some((c) => c._id === id)
     );
-    if (newAddr && newAddr.trim() !== '') {
-      setDeliveryAddress(newAddr.trim());
-    }
+    if (!subcategory) return;
+    const url = `/${valideURLConvert(cat)}-${id}/${valideURLConvert(subcategory.name)}-${subcategory._id}`;
+    navigate(url);
   };
 
-  const handleSearch = (e) => {
-    e.preventDefault();
-    if (searchText.trim()) {
-      navigate(`/search?q=${encodeURIComponent(searchText.trim())}`);
-    } else {
-      navigate('/search');
-    }
-  };
+  const filteredDemo =
+    activeCat === 'All'
+      ? demoProducts
+      : demoProducts.filter((p) => p.category === activeCat);
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-red-600 text-white shadow-md">
-      <div className="container mx-auto max-w-md lg:max-w-7xl px-3 pt-2.5 pb-3">
-        {/* Top Row */}
-        <div className="flex items-start justify-between gap-2 mb-2.5">
-          {/* Left: Hours, Brand, Delivery Time, Location */}
-          <div className="flex flex-col">
-            <div className="inline-flex items-center gap-1.5 bg-black/20 px-2 py-0.5 rounded-full text-[10px] font-medium w-fit mb-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-green-400 inline-block"></span>
-              <span>Open: 6 AM - 9 PM Daily</span>
-            </div>
-
-            <Link
-              to="/"
-              className="text-xl font-extrabold tracking-tight leading-tight text-white"
-            >
-              My Store
-            </Link>
-
-            <div className="flex items-center gap-1 text-xs font-bold text-yellow-300 mt-0.5">
-              <svg
-                className="w-3.5 h-3.5 shrink-0"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <circle cx="5.5" cy="17.5" r="3.5" />
-                <circle cx="18.5" cy="17.5" r="3.5" />
-                <path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm-3 11.5V14l-3-3 4-3 2 3h2" />
-              </svg>
-              <span>Delivery in 10-15 mins</span>
-            </div>
-
+    <section className="bg-[#f5f5f5] min-h-screen pb-24">
+      {/* Horizontal Category Strip */}
+      <div className="bg-[#dc2626] px-3 pb-3 pt-1 shadow-sm">
+        <div className="container mx-auto max-w-[480px] lg:max-w-7xl flex gap-3 overflow-x-auto no-scrollbar">
+          {topCategories.map((cat) => (
             <button
+              key={cat.id}
               type="button"
-              onClick={handleLocationChange}
-              className="inline-flex items-center gap-1 text-[11px] text-red-50 hover:text-white mt-0.5 text-left"
+              onClick={() => setActiveCat(cat.id)}
+              className="flex flex-col items-center gap-1 min-w-[60px] shrink-0"
             >
-              <span className="truncate max-w-[200px]">{deliveryAddress}</span>
-              <svg
-                className="w-3 h-3 shrink-0"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+              <div
+                className={`w-12 h-12 bg-white rounded-xl flex items-center justify-center text-2xl border-2 transition-all ${
+                  activeCat === cat.id
+                    ? 'border-[#16a34a] scale-105'
+                    : 'border-transparent'
+                }`}
               >
-                <polyline points="6 9 12 15 18 9" />
-              </svg>
+                {cat.icon}
+              </div>
+              <span className="text-[10px] font-semibold text-white text-center leading-tight line-clamp-1 max-w-[64px]">
+                {cat.name}
+              </span>
             </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="container mx-auto max-w-[480px] lg:max-w-7xl px-3 py-3 space-y-3.5">
+        {/* Special Offer */}
+        <div className="bg-white rounded-xl p-3 border border-gray-200">
+          <div className="flex justify-center mb-2.5">
+            <span className="bg-gradient-to-r from-[#facc15] to-[#f97316] text-gray-900 text-xs font-extrabold px-5 py-1 rounded-full shadow-sm">
+              Special Offer
+            </span>
           </div>
-
-          {/* Right: Mobile Profile Icon & Desktop Account/Cart */}
-          <div className="flex items-center gap-3 mt-1">
-            {/* Mobile Profile Button */}
-            <button
-              type="button"
-              onClick={handleMobileUser}
-              className="lg:hidden w-9 h-9 rounded-full bg-white/15 border border-white/50 flex items-center justify-center text-white active:scale-95 transition-transform"
-              aria-label="Profile"
-            >
-              <FaRegCircleUser size={20} />
-            </button>
-
-            {/* Desktop Account & Cart */}
-            <div className="hidden lg:flex items-center gap-5">
-              {user?._id ? (
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setOpenUserMenu((prev) => !prev)}
-                    className="flex items-center gap-1.5 font-semibold text-sm bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-lg transition-colors"
-                  >
-                    <span>Account</span>
-                    <svg
-                      className="w-3.5 h-3.5"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                    >
-                      <polyline points="6 9 12 15 18 9" />
-                    </svg>
-                  </button>
-                  {openUserMenu && (
-                    <div className="absolute right-0 top-12 z-50">
-                      <div className="bg-white text-neutral-800 rounded-xl p-4 min-w-52 shadow-xl border border-gray-100">
-                        <UserMenu close={handleCloseUserMenu} />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={redirectToLoginPage}
-                  className="text-sm font-bold px-4 py-1.5 bg-white text-red-600 rounded-lg hover:bg-gray-100 transition-colors"
-                >
-                  Login
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setOpenCartSection(true)}
-                className="flex items-center gap-2 bg-green-600 hover:bg-green-700 px-3.5 py-2 rounded-lg text-white text-sm font-semibold shadow-sm transition-colors"
+          <div className="flex gap-2.5 overflow-x-auto no-scrollbar">
+            {specialOffers.map((offer, idx) => (
+              <div
+                key={idx}
+                onClick={() => navigate('/search')}
+                className="min-w-[116px] bg-amber-50 border border-amber-200 rounded-lg overflow-hidden flex flex-col items-center pb-2 shrink-0 cursor-pointer"
               >
-                <BsCart4 size={20} />
-                <div>
-                  {cartItem[0] ? (
-                    <div className="text-left leading-tight">
-                      <p className="text-[11px] font-medium">{totalQty} Items</p>
-                      <p className="text-xs font-bold">
-                        {DisplayPriceInRupees(totalPrice)}
-                      </p>
-                    </div>
-                  ) : (
-                    <span>My Cart</span>
-                  )}
+                <div className="w-full bg-[#dc2626] text-white text-[10px] font-bold text-center py-0.5">
+                  Flat <span className="text-[#facc15] font-extrabold">{offer.off}</span>
                 </div>
-              </button>
-            </div>
+                <div className="text-4xl my-2">{offer.icon}</div>
+                <p className="text-[11px] font-semibold text-gray-800 text-center px-1">
+                  {offer.name}
+                </p>
+              </div>
+            ))}
           </div>
         </div>
 
-        {/* Search Bar */}
-        {!isSearchPage && (
-          <form onSubmit={handleSearch} className="w-full">
-            <div className="flex items-center bg-white rounded-xl px-3 py-2 shadow-sm gap-2">
-              <svg
-                className="w-4 h-4 text-gray-500 shrink-0"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                viewBox="0 0 24 24"
-              >
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-              <input
-                type="text"
-                value={searchText}
-                onChange={(e) => setSearchText(e.target.value)}
-                onFocus={() => navigate('/search')}
-                placeholder="Search aata, dal, oil, masala..."
-                className="w-full text-sm text-gray-800 placeholder-gray-400 outline-none bg-transparent"
-              />
-              <button
-                type="button"
+        {/* Sub-Category Grid 1: Aata, Rice & Dal */}
+        <div className="bg-white rounded-xl p-3 border border-gray-200">
+          <div className="flex items-center justify-between mb-2.5">
+            <h2 className="text-[15px] font-bold text-gray-900">Aata, Rice & Dal</h2>
+            <span className="text-gray-500 font-bold text-sm">></span>
+          </div>
+          <div className="grid grid-cols-4 gap-2">
+            {aataSubCategories.map((item, idx) => (
+              <div
+                key={idx}
                 onClick={() => navigate('/search')}
-                aria-label="Voice Search"
-                className="shrink-0"
+                className="flex flex-col items-center gap-1 cursor-pointer"
               >
-                <svg
-                  className="w-4 h-4 text-green-600"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  viewBox="0 0 24 24"
+                <div className="w-full aspect-square bg-[#f5f5f5] border border-gray-200 rounded-lg flex items-center justify-center text-3xl">
+                  {item.icon}
+                </div>
+                <span className="text-[10px] font-semibold text-gray-800 text-center leading-tight">
+                  {item.name}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Sub-Category Grid 2: Beauty & Hygiene */}
+        <div className="bg-white rounded-xl p-3 border border-gray-200">
+          <div className="flex items-center justify-between mb-2.5">
+            <h2 className="text-[15px] font-bold text-gray-900">Beauty & Hygiene</h2>
+            <span className="text-gray-500 font-bold text-sm">></span>
+          </div>
+          <div className="grid grid-cols-4 gap-2">
+            {beautySubCategories.map((item, idx) => (
+              <div
+                key={idx}
+                onClick={() => navigate('/search')}
+                className="flex flex-col items-center gap-1 cursor-pointer"
+              >
+                <div className="w-full aspect-square bg-[#f5f5f5] border border-gray-200 rounded-lg flex items-center justify-center text-3xl">
+                  {item.icon}
+                </div>
+                <span className="text-[10px] font-semibold text-gray-800 text-center leading-tight">
+                  {item.name}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* 3-Column Product Listing Grid (Real Photos + ADD Button) */}
+        <div className="pt-1">
+          <div className="flex items-center justify-between mb-2">
+            <h2 className="text-[15px] font-bold text-gray-900">
+              {activeCat === 'All' ? 'Popular Products' : activeCat}
+            </h2>
+            <span className="text-xs text-gray-500">{filteredDemo.length} items</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {filteredDemo.map((p) => (
+              <div
+                key={p.id}
+                className="bg-white border border-gray-200 rounded-xl p-1.5 flex flex-col justify-between relative"
+              >
+                <div className="w-full aspect-square bg-gray-50 rounded-lg overflow-hidden mb-1.5">
+                  <img
+                    src={p.img}
+                    alt={p.title}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div>
+                  <h3 className="text-[11px] font-semibold text-gray-900 leading-tight line-clamp-2 min-h-[28px]">
+                    {p.title}
+                  </h3>
+                  <p className="text-[10px] text-gray-500 mb-1">{p.unit}</p>
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-xs font-extrabold text-gray-900">₹{p.price}</span>
+                    <span className="text-[10px] text-gray-400 line-through">₹{p.mrp}</span>
+                  </div>
+                  <p className="text-[9px] font-bold text-[#16a34a] mb-1.5">
+                    ₹{p.mrp - p.price} OFF on MRP
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setDemoCartCount((c) => c + 1)}
+                    className="w-full py-1 bg-[#dcfce7] text-[#16a34a] border border-[#16a34a] rounded-md text-[11px] font-extrabold active:bg-[#16a34a] active:text-white"
+                  >
+                    + ADD
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveCat('All');
+              navigate('/search');
+            }}
+            className="w-full mt-3 py-2.5 bg-gray-200 text-gray-800 rounded-lg text-xs font-bold"
+          >
+            See all products >
+          </button>
+        </div>
+
+        {/* Live MongoDB Categories (jab Admin Panel se add karein) */}
+        {!loadingCategory && categoryData.length > 0 && (
+          <div className="bg-white rounded-xl p-3 border border-gray-200">
+            <h2 className="text-[15px] font-bold text-gray-900 mb-2.5">Store Categories</h2>
+            <div className="grid grid-cols-4 md:grid-cols-6 gap-2">
+              {categoryData.map((cat) => (
+                <div
+                  key={cat._id}
+                  onClick={() => handleRedirectProductListpage(cat._id, cat.name)}
+                  className="flex flex-col items-center gap-1 cursor-pointer"
                 >
-                  <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
-                  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-                  <line x1="12" y1="19" x2="12" y2="23" />
-                  <line x1="8" y1="23" x2="16" y2="23" />
-                </svg>
-              </button>
+                  <div className="w-full aspect-square bg-[#f5f5f5] rounded-lg p-1 overflow-hidden">
+                    <img
+                      src={cat.image}
+                      alt={cat.name}
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                  <span className="text-[10px] font-semibold text-center text-gray-800 line-clamp-2">
+                    {cat.name}
+                  </span>
+                </div>
+              ))}
             </div>
-          </form>
+          </div>
         )}
+
+        {categoryData?.map((c) => (
+          <CategoryWiseProductDisplay key={c?._id} id={c?._id} name={c?.name} />
+        ))}
+
+        <div className="text-center py-3 text-xs font-semibold text-gray-500">
+          Buy Online At Best Price ❤️
+        </div>
       </div>
 
-      {openCartSection && (
-        <DisplayCartItem close={() => setOpenCartSection(false)} />
-      )}
-    </header>
+      {/* Fixed Bottom Navigation (Screenshot Style: Home, Categories, Order Again, More) */}
+      <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] lg:hidden bg-white border-t border-gray-200 h-[62px] flex items-center justify-around z-50 shadow-[0_-2px_10px_rgba(0,0,0,0.06)]">
+        {/* 1. Home */}
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('home');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          className="relative flex flex-col items-center justify-center w-1/4 h-full gap-0.5"
+        >
+          {activeTab === 'home' && (
+            <span className="absolute top-0 w-10 h-[3px] bg-[#16a34a] rounded-b-full"></span>
+          )}
+          <svg className="w-6 h-6" viewBox="0 0 24 24" fill={activeTab === 'home' ? '#facc15' : 'none'} stroke={activeTab === 'home' ? '#111827' : '#6b7280'} strokeWidth="1.8">
+            <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9.5z" />
+          </svg>
+          <span className={`text-[10px] font-bold ${activeTab === 'home' ? 'text-[#16a34a]' : 'text-gray-500'}`}>
+            Home
+          </span>
+        </button>
+
+        {/* 2. Categories */}
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('categories');
+            navigate('/search');
+          }}
+          className="relative flex flex-col items-center justify-center w-1/4 h-full gap-0.5"
+        >
+          {activeTab === 'categories' && (
+            <span className="absolute top-0 w-10 h-[3px] bg-[#16a34a] rounded-b-full"></span>
+          )}
+          <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke={activeTab === 'categories' ? '#16a34a' : '#6b7280'} strokeWidth="2">
+            <circle cx="7" cy="7" r="3" />
+            <circle cx="17" cy="7" r="3" />
+            <circle cx="7" cy="17" r="3" />
+            <circle cx="17" cy="17" r="3" />
+          </svg>
+          <span className={`text-[10px] font-semibold ${activeTab === 'categories' ? 'text-[#16a34a]' : 'text-gray-500'}`}>
+            Categories
+          </span>
+        </button>
+
+        {/* 3. Order Again */}
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('orders');
+            navigate('/dashboard/myorders');
+          }}
+          className="relative flex flex-col items-center justify-center w-1/4 h-full gap-0.5"
+        >
+          {activeTab === 'orders' && (
+            <span className="absolute top-0 w-10 h-[3px] bg-[#16a34a] rounded-b-full"></span>
+          )}
+          <div className="relative">
+            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke={activeTab === 'orders' ? '#16a34a' : '#6b7280'} strokeWidth="2">
+              <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <path d="M16 10a4 4 0 0 1-8 0" />
+            </svg>
+            {demoCartCount > 0 && (
+              <span className="absolute -top-1.5 -right-2 bg-[#dc2626] text-white text-[9px] font-bold px-1 rounded-full min-w-[14px] h-[14px] flex items-center justify-center">
+                {demoCartCount}
+              </span>
+            )}
+          </div>
+          <span className={`text-[10px] font-semibold ${activeTab === 'orders' ? 'text-[#16a34a]' : 'text-gray-500'}`}>
+            Order Again
+          </span>
+        </button>
+
+        {/* 4. More */}
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('more');
+            navigate('/user');
+          }}
+          className="relative flex flex-col items-center justify-center w-1/4 h-full gap-0.5"
+        >
+          {activeTab === 'more' && (
+            <span className="absolute top-0 w-10 h-[3px] bg-[#16a34a] rounded-b-full"></span>
+          )}
+          <svg className="w-6 h-6" viewBox="0 0 24 24" fill={activeTab === 'more' ? '#16a34a' : '#6b7280'}>
+            <circle cx="6" cy="12" r="2" />
+            <circle cx="12" cy="12" r="2" />
+            <circle cx="18" cy="12" r="2" />
+          </svg>
+          <span className={`text-[10px] font-semibold ${activeTab === 'more' ? 'text-[#16a34a]' : 'text-gray-500'}`}>
+            More
+          </span>
+        </button>
+      </nav>
+    </section>
   );
 };
 
-export default Header;
+export default Home;
